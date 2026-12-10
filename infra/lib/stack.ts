@@ -33,20 +33,23 @@ export class BduWorkStack extends Stack {
     // ---------- Red ----------
     // Una instancia NAT pequeña (≈3 USD/mes) en lugar de un NAT Gateway (≈33 USD/mes):
     // la API necesita salir a internet (llaves de Cognito, monday, correo).
+    const nat = ec2.NatProvider.instanceV2({
+      // t4g.micro: el plan gratuito de AWS no permite t4g.nano.
+      instanceType: ec2.InstanceType.of(ec2.InstanceClass.T4G, ec2.InstanceSize.MICRO),
+      defaultAllowedTraffic: ec2.NatTrafficDirection.OUTBOUND_ONLY,
+    })
     const vpc = new ec2.Vpc(this, 'Vpc', {
       maxAzs: 2,
       natGateways: 1,
-      natGatewayProvider: ec2.NatProvider.instanceV2({
-        // t4g.micro: el plan gratuito de AWS no permite t4g.nano.
-        instanceType: ec2.InstanceType.of(ec2.InstanceClass.T4G, ec2.InstanceSize.MICRO),
-        defaultAllowedTraffic: ec2.NatTrafficDirection.OUTBOUND_ONLY,
-      }),
+      natGatewayProvider: nat,
       subnetConfiguration: [
         { name: 'publica', subnetType: ec2.SubnetType.PUBLIC, cidrMask: 24 },
         { name: 'app', subnetType: ec2.SubnetType.PRIVATE_WITH_EGRESS, cidrMask: 24 },
         { name: 'datos', subnetType: ec2.SubnetType.PRIVATE_ISOLATED, cidrMask: 24 },
       ],
     })
+    // La instancia NAT sólo acepta tráfico que venga de dentro de la red.
+    nat.connections.allowFrom(ec2.Peer.ipv4(vpc.vpcCidrBlock), ec2.Port.allTraffic(), 'Salida a internet desde la red privada')
 
     // ---------- Base de datos ----------
     const db = new rds.DatabaseInstance(this, 'Db', {
