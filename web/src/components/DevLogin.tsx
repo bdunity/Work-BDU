@@ -15,7 +15,7 @@ export function DevLogin() {
           }
         }}
       >
-        <div className="brand big"><span className="logo">BDU</span><span>Work</span></div>
+        <div className="brand"><span className="logo">BDU</span><span className="brand-text"><strong>Work</strong><small>Unidad de Desarrollo de Negocio</small></span></div>
         <p className="muted">Entorno de desarrollo. Escribe el correo con el que quieres entrar.</p>
         <input autoFocus type="email" placeholder="tu@bdunity.com" value={email} onChange={(e) => setEmail(e.target.value)} />
         <button className="btn primary" type="submit">Entrar</button>

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { useParams, useSearchParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import type { BoardDetail, Column, ColumnType, Group, Item, User } from '../api/client'
 import {
   useBoard, useBoardMutations, useCreateItem, useItems, useMe, usePatchItem, usePressButton, useSetValue, useUsers,
@@ -18,10 +18,13 @@ export function BoardPage() {
   const [q, setQ] = useState('')
   const [view, setView] = useState<View>('table')
   const [showAutos, setShowAutos] = useState(false)
+  const [mine, setMine] = useState(false)
+  const [statusF, setStatusF] = useState<string | null>(null)
   const board = useBoard(boardId)
   const items = useItems(boardId, q)
   const users = useUsers()
   const me = useMe()
+  const create = useCreateItem(boardId)
   const userMap = useMemo(() => new Map((users.data ?? []).map((u) => [u.id, u])), [users.data])
 
   if (board.isLoading) return <div className="page-empty">Cargando tablero…</div>
@@ -36,40 +39,127 @@ export function BoardPage() {
     setParams(next)
   }
 
+  const allItems = items.data?.items ?? []
+  const statusCol = b.columns.find((c) => c.type === 'status')
+  const peopleCol = b.columns.find((c) => c.type === 'people')
+  const labels = statusCol ? statusLabels(statusCol) : []
+  const statusOf = (it: Item) => (statusCol ? (valueOf(it, statusCol)?.label as string | undefined) : undefined)
+  const isMine = (it: Item) => !!(peopleCol && me.data && ((valueOf(it, peopleCol)?.users as string[] | undefined) ?? []).includes(me.data.id))
+  const shown = allItems.filter((it) => (!mine || isMine(it)) && (!statusF || statusOf(it) === statusF))
+  const activeFilters = (mine ? 1 : 0) + (statusF ? 1 : 0) + (q ? 1 : 0)
+  const counts = new Map<string, number>()
+  for (const it of allItems) { const l = statusOf(it); if (l) counts.set(l, (counts.get(l) ?? 0) + 1) }
+  const maxCount = Math.max(1, ...counts.values())
+  const doneIds = new Set(labels.filter((l) => l.done).map((l) => l.id))
+  const done = allItems.filter((it) => doneIds.has(statusOf(it) ?? '')).length
+  const mineCount = allItems.filter(isMine).length
+  const firstGroup = b.groups[0]?.id
+
   return (
-    <div className="board-page">
-      <header className="board-header">
-        <div>
-          <h1>{b.name}</h1>
-          {b.description && <p className="muted">{b.description}</p>}
-        </div>
-        <div className="board-tools">
-          <div className="seg">
-            <button className={view === 'table' ? 'on' : ''} onClick={() => setView('table')}>Tabla</button>
-            <button className={view === 'kanban' ? 'on' : ''} onClick={() => setView('kanban')}>Kanban</button>
+    <div className="page board-page">
+      <header className="page-head">
+        <div className="page-title">
+          <Link to="/" className="round-btn" title="Volver al inicio">←</Link>
+          <div>
+            <h1>{b.name}</h1>
+            <p className="muted">{b.description || `${allItems.length} elementos · ${b.groups.length} grupos`}</p>
           </div>
-          <input className="search" placeholder="Buscar…" value={q} onChange={(e) => setQ(e.target.value)} />
-          <button className="btn ghost" onClick={() => setShowAutos(true)}>
-            ⚡ Automatizaciones ({b.automations.filter((a) => a.active).length})
+        </div>
+        <div className="head-actions">
+          <button className="round-btn" title="Automatizaciones" onClick={() => setShowAutos(true)}>
+            ⚡<span className="mini-count">{b.automations.filter((a) => a.active).length}</span>
           </button>
-          <span className="members" title={b.members.map((m) => m.name).join(', ')}>
-            👥 {b.members.length}
-          </span>
+          <span className="round-btn static" title={b.members.map((m) => m.name).join(', ')}>👥<span className="mini-count">{b.members.length}</span></span>
+          {!isGuest && firstGroup && (
+            <button
+              className="btn primary big"
+              disabled={create.isPending}
+              onClick={() => create.mutate({ name: 'Nuevo elemento', group_id: firstGroup }, { onSuccess: (it) => setItem(it.id) })}
+            >
+              + Nuevo elemento
+            </button>
+          )}
         </div>
       </header>
 
-      {view === 'table' ? (
-        <TableView
-          board={b}
-          items={items.data?.items ?? []}
-          subitems={items.data?.subitems ?? []}
-          users={userMap}
-          readOnly={isGuest}
-          onOpen={setItem}
-        />
-      ) : (
-        <KanbanView board={b} items={items.data?.items ?? []} users={userMap} onOpen={setItem} />
-      )}
+      <section className="kpis">
+        <div className="kpi">
+          <div className="kpi-top"><span>Elementos</span><span className="kpi-icon">≡</span></div>
+          <div className="kpi-num">{allItems.length}</div>
+          <div className="kpi-sub muted">{(items.data?.subitems ?? []).length} subelementos</div>
+        </div>
+        {peopleCol && (
+          <div className="kpi">
+            <div className="kpi-top"><span>Asignados a mí</span><span className="kpi-icon">◎</span></div>
+            <div className="kpi-num">{mineCount}</div>
+            <div className="kpi-sub muted">en la columna {peopleCol.title}</div>
+          </div>
+        )}
+        {statusCol && (
+          <div className="kpi">
+            <div className="kpi-top"><span>Terminados</span><span className="kpi-icon">✓</span></div>
+            <div className="kpi-num">{allItems.length ? Math.round((done / allItems.length) * 100) : 0}<small>%</small></div>
+            <div className="progress-line"><span style={{ width: `${allItems.length ? (done / allItems.length) * 100 : 0}%` }} /></div>
+          </div>
+        )}
+        {statusCol && (
+          <div className="kpi wide">
+            <div className="kpi-top"><span>Por {statusCol.title.toLowerCase()}</span></div>
+            <div className="bars">
+              {labels.filter((l) => counts.get(l.id)).map((l) => (
+                <button
+                  key={l.id}
+                  className={`bar-col ${statusF === l.id ? 'on' : ''}`}
+                  title={`${l.name}: ${counts.get(l.id)}`}
+                  onClick={() => setStatusF(statusF === l.id ? null : l.id)}
+                >
+                  <em>{counts.get(l.id)}</em>
+                  <span className="bar" style={{ height: `${Math.max(8, ((counts.get(l.id) ?? 0) / maxCount) * 100)}%`, background: l.color }} />
+                  <small>{l.name || '—'}</small>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </section>
+
+      <section className="filters">
+        <span className="filters-label">Filtros activos <span className="count-dot">{activeFilters}</span></span>
+        <div className="seg pill-seg">
+          <button className={!mine ? 'on' : ''} onClick={() => setMine(false)}>Todos</button>
+          {peopleCol && <button className={mine ? 'on' : ''} onClick={() => setMine(true)}>Míos <span className="seg-n">{mineCount}</span></button>}
+        </div>
+        {statusCol && (
+          <select className="input select" value={statusF ?? ''} onChange={(e) => setStatusF(e.target.value || null)}>
+            <option value="">Todos los estados</option>
+            {labels.map((l) => <option key={l.id} value={l.id}>{l.name || '(sin nombre)'}</option>)}
+          </select>
+        )}
+        <div className="search-wrap">
+          <input className="input" placeholder="Buscar elemento…" value={q} onChange={(e) => setQ(e.target.value)} />
+          <span>⌕</span>
+        </div>
+        {activeFilters > 0 && <button className="link-btn" onClick={() => { setMine(false); setStatusF(null); setQ('') }}>Limpiar</button>}
+        <div className="seg pill-seg dark push">
+          <button className={view === 'table' ? 'on' : ''} onClick={() => setView('table')}>Tabla</button>
+          <button className={view === 'kanban' ? 'on' : ''} onClick={() => setView('kanban')}>Kanban</button>
+        </div>
+      </section>
+
+      <section className="surface">
+        {view === 'table' ? (
+          <TableView
+            board={b}
+            items={shown}
+            subitems={items.data?.subitems ?? []}
+            users={userMap}
+            readOnly={isGuest}
+            onOpen={setItem}
+          />
+        ) : (
+          <KanbanView board={b} items={shown} users={userMap} onOpen={setItem} />
+        )}
+      </section>
 
       {openItem && <ItemPanel itemId={openItem} board={b} users={userMap} onClose={() => setItem(null)} />}
       {showAutos && <AutomationsPanel board={b} onClose={() => setShowAutos(false)} />}
