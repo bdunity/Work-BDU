@@ -14,6 +14,36 @@
     }
   ],
   "paths": {
+    "/admin/import": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Importa (o actualiza) un espacio de trabajo de monday. Sólo lee de monday.",
+        "operationId": "import_workspace",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/automations/{id}": {
       "patch": {
         "tags": [
@@ -1653,6 +1683,36 @@
               "null"
             ],
             "format": "double"
+          }
+        }
+      },
+      "ImportRequest": {
+        "type": "object",
+        "required": [
+          "workspace_id"
+        ],
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "description": "Id del espacio de trabajo en monday (IT = 310506)"
+          }
+        }
+      },
+      "ImportResult": {
+        "type": "object",
+        "required": [
+          "summary",
+          "warnings"
+        ],
+        "properties": {
+          "summary": {
+            "type": "string"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },

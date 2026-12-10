@@ -1,3 +1,4 @@
+pub mod admin;
 pub mod boards;
 pub mod items;
 pub mod users;

@@ -5,7 +5,7 @@ use clap::Parser;
 #[command(about = "Servidor de la API de BDU")]
 struct Args {
     #[arg(long, env = "DATABASE_URL")]
-    database_url: String,
+    database_url: Option<String>,
     #[arg(long, env = "AUTH_MODE", default_value = "cognito")]
     auth_mode: String,
     #[arg(long, env = "PORT", default_value_t = 8080)]
@@ -26,8 +26,19 @@ async fn main() -> anyhow::Result<()> {
         return Ok(());
     }
     let args = Args::parse();
-    let pool = bdu_api::connect(&args.database_url).await?;
-    let app = router(AppState { pool, auth_mode: args.auth_mode });
+    let url = match args.database_url {
+        Some(u) => u,
+        None => bdu_api::secrets::database_url_from_secret().await?,
+    };
+    let pool = bdu_api::connect(&url).await?;
+    if args.auth_mode == "dev" && std::env::var("AWS_LAMBDA_RUNTIME_API").is_ok() {
+        anyhow::bail!("AUTH_MODE=dev no se permite en AWS");
+    }
+    let cognito = bdu_api::auth::Cognito::from_env();
+    if args.auth_mode == "cognito" && cognito.is_none() {
+        anyhow::bail!("AUTH_MODE=cognito requiere COGNITO_USER_POOL_ID y COGNITO_CLIENT_ID");
+    }
+    let app = router(AppState { pool, auth_mode: args.auth_mode, cognito });
 
     #[cfg(feature = "lambda")]
     if std::env::var("AWS_LAMBDA_RUNTIME_API").is_ok() {

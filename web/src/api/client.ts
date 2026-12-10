@@ -1,4 +1,5 @@
 import type { components } from './schema'
+import { authMode, idToken, signIn } from '../auth'
 
 export type S = components['schemas']
 export type Board = S['Board']
@@ -15,7 +16,7 @@ export type Activity = S['Activity']
 export type Update = S['Update']
 export type ColumnType = S['ColumnType']
 
-const BASE = import.meta.env.VITE_API_URL ?? '/v1'
+const BASE = (import.meta.env.VITE_API_ORIGIN ?? '') + '/v1'
 
 /** En desarrollo la identidad se elige en pantalla; en producción vendrá de Cognito. */
 export function devUser(): string | null {
@@ -36,14 +37,22 @@ export class ApiError extends Error {
 
 export async function api<T>(path: string, init: RequestInit & { json?: unknown } = {}): Promise<T> {
   const headers: Record<string, string> = {}
-  const u = devUser()
-  if (u) headers['x-user-email'] = u
+  if (authMode() === 'cognito') {
+    const t = idToken()
+    if (t) headers['authorization'] = `Bearer ${t}`
+  } else {
+    const u = devUser()
+    if (u) headers['x-user-email'] = u
+  }
   let body = init.body
   if (init.json !== undefined) {
     headers['content-type'] = 'application/json'
     body = JSON.stringify(init.json)
   }
   const res = await fetch(BASE + path, { ...init, body, headers: { ...headers, ...(init.headers as object) } })
+  if (res.status === 401 && authMode() === 'cognito') {
+    await signIn()
+  }
   if (!res.ok) {
     let msg = res.statusText
     try {

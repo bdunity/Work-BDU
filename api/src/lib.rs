@@ -6,6 +6,7 @@ pub mod import;
 pub mod model;
 pub mod openapi;
 pub mod routes;
+pub mod secrets;
 
 pub static MIGRATOR: sqlx::migrate::Migrator = sqlx::migrate!("./migrations");
 

@@ -8,6 +8,7 @@ anyhow = "1.0.105"
 axum = "0.8"
 chrono = { version = "0.4.46", features = ["serde"] }
 clap = { version = "4.6.10", features = ["derive", "env"] }
+jsonwebtoken = { version = "12.0.0", default-features = false, features = ["rust_crypto"] }
 lambda_http = { version = "1.3.2", optional = true }
 reqwest = { version = "0.13.5", default-features = false, features = ["json", "rustls", "system-proxy"] }
 serde = { version = "1.0.230", features = ["derive"] }

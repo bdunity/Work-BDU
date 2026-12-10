@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { setDevUser } from '../api/client'
+import { authMode, signOut } from '../auth'
 import { useMe, useNotifications, useWorkspaces } from '../api/hooks'
 import { api } from '../api/client'
 import { useQueryClient } from '@tanstack/react-query'
@@ -64,8 +65,12 @@ export function Shell() {
           </div>
           <button
             className="icon-btn"
-            title="Cambiar de usuario (sólo en desarrollo)"
-            onClick={() => { setDevUser(null); qc.clear(); location.reload() }}
+            title="Cerrar sesión"
+            onClick={() => {
+              qc.clear()
+              if (authMode() === 'cognito') signOut()
+              else { setDevUser(null); location.reload() }
+            }}
           >
             ⎋
           </button>

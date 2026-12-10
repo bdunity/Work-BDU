@@ -1,0 +1,86 @@
+name: Publicar en AWS
+
+on:
+  push:
+    branches: [main]
+    paths: ['api/**', 'web/**', 'infra/**', '.github/workflows/deploy.yml']
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: api }
+      - name: Pruebas de la API
+        working-directory: api
+        run: cargo test
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json }
+      - name: Compilar la web
+        working-directory: web
+        run: npm ci && npm run lint && npm run build
+
+  deploy:
+    needs: test
+    if: vars.AWS_ROLE_ARN != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: aarch64-unknown-linux-gnu }
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: api }
+      - name: Compilar la API para Lambda (ARM)
+        working-directory: api
+        run: |
+          pip install cargo-lambda
+          cargo lambda build --release --arm64 --features lambda --bin bdu-api
+
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: '**/package-lock.json' }
+      - name: Infraestructura (CDK)
+        working-directory: infra
+        env:
+          ADMIN_EMAILS: ${{ vars.ADMIN_EMAILS }}
+        run: |
+          npm ci
+          ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
+          npx cdk bootstrap aws://$ACCOUNT/$AWS_REGION
+          npx cdk deploy --require-approval never --outputs-file outputs.json
+
+      - name: Publicar la web en Amplify
+        run: |
+          APP_ID=$(jq -r '.BduWork.AmplifyAppId' infra/outputs.json)
+          API_ORIGIN=$(jq -r '.BduWork.ApiOrigin' infra/outputs.json)
+          cd web
+          npm ci
+          VITE_API_ORIGIN=$API_ORIGIN npm run build
+          (cd dist && zip -qr ../web.zip .)
+          DEP=$(aws amplify create-deployment --app-id $APP_ID --branch-name main)
+          JOB=$(echo $DEP | jq -r .jobId)
+          curl -sf -T web.zip "$(echo $DEP | jq -r .zipUploadUrl)"
+          aws amplify start-deployment --app-id $APP_ID --branch-name main --job-id $JOB
+          for i in $(seq 1 60); do
+            S=$(aws amplify get-job --app-id $APP_ID --branch-name main --job-id $JOB --query job.summary.status --output text)
+            echo "Estado: $S"; [ "$S" = SUCCEED ] && break; [ "$S" = FAILED ] && exit 1; sleep 5
+          done
+          echo "### Publicado en $(jq -r '.BduWork.WebUrl' ../infra/outputs.json)" >> $GITHUB_STEP_SUMMARY

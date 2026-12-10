@@ -13,6 +13,7 @@ pub struct AppState {
     pub pool: PgPool,
     /// `dev` (local) o `cognito` (producción)
     pub auth_mode: String,
+    pub cognito: Option<std::sync::Arc<crate::auth::Cognito>>,
 }
 
 pub fn router(state: AppState) -> Router {
@@ -37,10 +38,12 @@ pub fn router(state: AppState) -> Router {
         .route("/items/{id}", get(items::get).patch(items::patch))
         .route("/items/{id}/values/{column_id}", put(items::set_value))
         .route("/items/{id}/buttons/{column_id}", post(items::press_button))
-        .route("/items/{id}/updates", post(items::add_update));
+        .route("/items/{id}/updates", post(items::add_update))
+        .route("/admin/import", post(admin::import_workspace));
 
     Router::new()
         .route("/health", get(|| async { "ok" }))
+        .route("/config", get(config))
         .route("/openapi.json", get(|| async { Json(ApiDoc::openapi()) }))
         .nest("/v1", api)
         .layer(TraceLayer::new_for_http())
@@ -59,4 +62,16 @@ fn cors() -> CorsLayer {
         .allow_origin(origins)
         .allow_methods([Method::GET, Method::POST, Method::PUT, Method::PATCH, Method::DELETE])
         .allow_headers([header::CONTENT_TYPE, header::AUTHORIZATION, "x-user-email".parse().unwrap()])
+}
+
+/// Datos públicos que la web necesita para iniciar sesión (no son secretos).
+async fn config(axum::extract::State(st): axum::extract::State<AppState>) -> Json<serde_json::Value> {
+    Json(serde_json::json!({
+        "auth_mode": st.auth_mode,
+        "cognito": {
+            "user_pool_id": std::env::var("COGNITO_USER_POOL_ID").ok(),
+            "client_id": std::env::var("COGNITO_CLIENT_ID").ok(),
+            "domain": std::env::var("COGNITO_DOMAIN").ok(),
+        }
+    }))
 }

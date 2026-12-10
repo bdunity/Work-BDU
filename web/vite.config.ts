@@ -7,6 +7,7 @@ export default defineConfig({
   server: {
     proxy: {
       '/v1': process.env.API_URL ?? 'http://localhost:8080',
+      '/config': process.env.API_URL ?? 'http://localhost:8080',
     },
   },
 })

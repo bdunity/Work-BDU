@@ -17,6 +17,7 @@ use crate::routes::{boards, items, users, workspaces};
         boards::create_automation, boards::patch_automation,
         items::list, items::create, items::get, items::patch,
         items::set_value, items::press_button, items::add_update,
+        crate::routes::admin::import_workspace,
     ),
     components(schemas(crate::model::ColumnType, crate::error::ErrorBody)),
 )]

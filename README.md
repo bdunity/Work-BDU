@@ -21,3 +21,13 @@ cd web && npm install && npm run dev   # http://localhost:5173
 ```
 
 Para importar el espacio de IT desde monday, ver [`api/README.md`](api/README.md).
+
+## Publicación en AWS
+
+`infra/` describe todo lo que vive en AWS (Cognito, PostgreSQL en RDS, la API en Lambda y la web en Amplify Hosting) con AWS CDK.
+GitHub Actions (`.github/workflows/deploy.yml`) prueba y publica cada cambio que llega a `main`, sin llaves de AWS guardadas:
+
+1. Una sola vez, en la consola de AWS → CloudFormation → *Crear pila*, sube `infra/bootstrap/github-deploy-role.yaml`.
+2. Copia la salida `RoleArn` y guárdala en GitHub → Settings → Secrets and variables → Actions → *Variables* como `AWS_ROLE_ARN`.
+   Opcional: `ADMIN_EMAILS` (correos con permisos de administración) y `AWS_REGION` (por defecto `us-east-1`).
+3. A partir de ahí, cada cambio en `main` se publica solo. La dirección de la web aparece en el resumen de cada ejecución.
