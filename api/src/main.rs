@@ -26,28 +26,49 @@ async fn main() -> anyhow::Result<()> {
         return Ok(());
     }
     let args = Args::parse();
-    let url = match args.database_url {
-        Some(u) => u,
-        None => bdu_api::secrets::database_url_from_secret().await?,
-    };
-    let pool = bdu_api::connect(&url).await?;
     if args.auth_mode == "dev" && std::env::var("AWS_LAMBDA_RUNTIME_API").is_ok() {
         anyhow::bail!("AUTH_MODE=dev no se permite en AWS");
     }
-    let cognito = bdu_api::auth::Cognito::from_env();
-    if args.auth_mode == "cognito" && cognito.is_none() {
-        anyhow::bail!("AUTH_MODE=cognito requiere COGNITO_USER_POOL_ID y COGNITO_CLIENT_ID");
-    }
-    let app = router(AppState { pool, auth_mode: args.auth_mode, cognito });
 
+    // En Lambda la extensión de secretos sólo responde después de la fase de arranque,
+    // así que la conexión a la base se arma con la primera petición y se reutiliza.
     #[cfg(feature = "lambda")]
     if std::env::var("AWS_LAMBDA_RUNTIME_API").is_ok() {
-        return lambda_http::run(app).await.map_err(|e| anyhow::anyhow!(e));
+        use std::sync::Arc;
+        use tower::ServiceExt;
+        let args = Arc::new(args);
+        let cell = Arc::new(tokio::sync::OnceCell::<axum::Router>::new());
+        let svc = lambda_http::service_fn(move |req: lambda_http::Request| {
+            let (args, cell) = (args.clone(), cell.clone());
+            async move {
+                let app = cell.get_or_try_init(|| build_app(&args)).await.map_err(|e| {
+                    tracing::error!("no se pudo iniciar la API: {e:#}");
+                    lambda_http::Error::from(format!("{e:#}"))
+                })?;
+                let resp = app.clone().oneshot(req.map(axum::body::Body::new)).await?;
+                Ok::<_, lambda_http::Error>(resp)
+            }
+        });
+        return lambda_http::run(svc).await.map_err(|e| anyhow::anyhow!(e));
     }
 
+    let app = build_app(&args).await?;
     let addr = std::net::SocketAddr::from(([0, 0, 0, 0], args.port));
     tracing::info!("API escuchando en http://{addr}");
     let listener = tokio::net::TcpListener::bind(addr).await?;
     axum::serve(listener, app).await?;
     Ok(())
+}
+
+async fn build_app(args: &Args) -> anyhow::Result<axum::Router> {
+    let url = match &args.database_url {
+        Some(u) => u.clone(),
+        None => bdu_api::secrets::database_url_from_secret().await?,
+    };
+    let pool = bdu_api::connect(&url).await?;
+    let cognito = bdu_api::auth::Cognito::from_env();
+    if args.auth_mode == "cognito" && cognito.is_none() {
+        anyhow::bail!("AUTH_MODE=cognito requiere COGNITO_USER_POOL_ID y COGNITO_CLIENT_ID");
+    }
+    Ok(router(AppState { pool, auth_mode: args.auth_mode.clone(), cognito }))
 }
