@@ -1,0 +1,25 @@
+name: Limpiar intento fallido (temporal)
+on: workflow_dispatch
+permissions: { id-token: write, contents: read }
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: aws-actions/configure-aws-credentials@v4
+        with: { role-to-assume: '${{ vars.AWS_ROLE_ARN }}', aws-region: us-east-2 }
+      - name: Borrar la pila BduWork que quedó a medias
+        run: |
+          set -x
+          STATUS=$(aws cloudformation describe-stacks --stack-name BduWork --query 'Stacks[0].StackStatus' --output text)
+          echo "estado=$STATUS"
+          [ "$STATUS" = "DELETE_FAILED" ] || [ "$STATUS" = "ROLLBACK_COMPLETE" ] || [ "$STATUS" = "ROLLBACK_FAILED" ] || { echo "No está en estado fallido; no hago nada"; exit 1; }
+          DB=$(aws cloudformation describe-stack-resource --stack-name BduWork --logical-resource-id Db5D02A0A9 --query 'StackResourceDetail.PhysicalResourceId' --output text || true)
+          if [ -n "$DB" ] && [ "$DB" != "None" ]; then
+            aws rds describe-db-instances --db-instance-identifier "$DB" --query 'DBInstances[0].[DBInstanceStatus,InstanceCreateTime]' --output text
+            aws rds wait db-instance-available --db-instance-identifier "$DB" || true
+            aws rds modify-db-instance --db-instance-identifier "$DB" --no-deletion-protection --apply-immediately
+            sleep 20
+          fi
+          aws cloudformation delete-stack --stack-name BduWork
+          aws cloudformation wait stack-delete-complete --stack-name BduWork
+          echo "pila borrada"
