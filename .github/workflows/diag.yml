@@ -1,0 +1,15 @@
+name: Diagnóstico API (temporal)
+on: workflow_dispatch
+permissions: { id-token: write, contents: read }
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: aws-actions/configure-aws-credentials@v4
+        with: { role-to-assume: '${{ vars.AWS_ROLE_ARN }}', aws-region: us-east-2 }
+      - run: |
+          LG=$(aws lambda get-function-configuration --function-name bdu-work-api --query LoggingConfig.LogGroup --output text)
+          aws logs tail "$LG" --since 40m --format short | grep -vE "INIT_REPORT|START Req|END Req" | tail -40
+          echo "--- NAT"
+          aws ec2 describe-instances --filters Name=tag:aws:cloudformation:stack-name,Values=BduWork --query 'Reservations[].Instances[].[InstanceId,InstanceType,State.Name,SourceDestCheck,PublicIpAddress]' --output text
+          aws ec2 describe-route-tables --filters Name=tag:aws:cloudformation:stack-name,Values=BduWork --query 'RouteTables[].Routes[?DestinationCidrBlock==`0.0.0.0/0`].[GatewayId,InstanceId,NetworkInterfaceId,State]' --output text

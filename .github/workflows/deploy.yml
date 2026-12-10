@@ -91,10 +91,10 @@ jobs:
           WEB=$(jq -r '.BduWork.WebUrl' infra/outputs.json)
           ok=0
           for i in $(seq 1 10); do
-            code=$(curl -s -o /tmp/h -w "%{http_code}" "$API_ORIGIN/health"); echo "health $code $(head -c 300 /tmp/h)"
+            code=$(curl -s -m 60 -o /tmp/h -w "%{http_code}" "$API_ORIGIN/health"); echo "health $code $(head -c 300 /tmp/h)"
             [ "$code" = 200 ] && ok=1 && break; sleep 6
           done
-          echo "config $(curl -s -w ' %{http_code}' "$API_ORIGIN/config" | head -c 400)"
+          echo "config $(curl -s -m 30 -w ' %{http_code}' "$API_ORIGIN/config" | head -c 400)"
           echo "web $(curl -s -o /dev/null -w '%{http_code}' "$WEB")"
           echo "sin sesión $(curl -s -o /dev/null -w '%{http_code}' "$API_ORIGIN/v1/workspaces") (debe ser 401)"
           if [ $ok = 0 ]; then
