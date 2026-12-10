@@ -53,7 +53,7 @@ export class BduWorkStack extends Stack {
       instanceType: ec2.InstanceType.of(ec2.InstanceClass.T4G, ec2.InstanceSize.MICRO),
       vpc,
       vpcSubnets: { subnetType: ec2.SubnetType.PRIVATE_ISOLATED },
-      credentials: rds.Credentials.fromGeneratedSecret('bdu', { secretName: 'bdu-work/db' }),
+      credentials: rds.Credentials.fromGeneratedSecret('bdu'),
       databaseName: 'bdu',
       allocatedStorage: 20,
       maxAllocatedStorage: 100,
@@ -70,7 +70,6 @@ export class BduWorkStack extends Stack {
 
     // Token de lectura de monday para el importador. Se llena a mano desde la consola.
     const mondaySecret = new secrets.Secret(this, 'MondayToken', {
-      secretName: 'bdu-work/monday',
       description: 'Token personal de la API de monday (sólo lectura) en el campo "token"',
       generateSecretString: { secretStringTemplate: '{"token":""}', generateStringKey: 'placeholder' },
     })
@@ -152,7 +151,6 @@ export class BduWorkStack extends Stack {
       vpcSubnets: { subnetType: ec2.SubnetType.PRIVATE_WITH_EGRESS },
       paramsAndSecrets: lambda.ParamsAndSecretsLayerVersion.fromVersion(lambda.ParamsAndSecretsVersions.V1_0_103),
       logGroup: new logs.LogGroup(this, 'ApiLogs', {
-        logGroupName: '/bdu-work/api',
         retention: logs.RetentionDays.THREE_MONTHS,
       }),
       environment: {
@@ -181,5 +179,6 @@ export class BduWorkStack extends Stack {
     new CfnOutput(this, 'AmplifyBranch', { value: branch.branchName })
     new CfnOutput(this, 'UserPoolId', { value: userPool.userPoolId })
     new CfnOutput(this, 'WebClientId', { value: client.userPoolClientId })
+    new CfnOutput(this, 'MondaySecretName', { value: mondaySecret.secretName })
   }
 }
