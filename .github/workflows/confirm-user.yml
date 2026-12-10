@@ -1,0 +1,26 @@
+name: Confirmar usuario (temporal)
+on:
+  workflow_dispatch:
+    inputs:
+      email: { description: 'Correo a confirmar (sólo @bdunity.com)', required: true }
+permissions: { id-token: write, contents: read }
+jobs:
+  confirm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: aws-actions/configure-aws-credentials@v4
+        with: { role-to-assume: '${{ vars.AWS_ROLE_ARN }}', aws-region: us-east-2 }
+      - env: { EMAIL: '${{ inputs.email }}' }
+        run: |
+          case "$EMAIL" in *@bdunity.com) ;; *) echo "sólo correos @bdunity.com"; exit 1;; esac
+          POOL=$(aws cloudformation describe-stacks --stack-name BduWork --query "Stacks[0].Outputs[?OutputKey=='UserPoolId'].OutputValue" --output text)
+          echo "--- usuarios en el grupo"
+          aws cognito-idp list-users --user-pool-id $POOL --query 'Users[].[Username,UserStatus,Attributes[?Name==`email`].Value|[0]]' --output text
+          aws cognito-idp describe-user-pool --user-pool-id $POOL --query 'UserPool.EmailConfiguration' --output json
+          U=$(aws cognito-idp list-users --user-pool-id $POOL --filter "email = \"$EMAIL\"" --query 'Users[0].Username' --output text)
+          [ "$U" = None ] && { echo "No existe un registro con $EMAIL"; exit 1; }
+          S=$(aws cognito-idp admin-get-user --user-pool-id $POOL --username "$U" --query UserStatus --output text)
+          echo "estado: $S"
+          if [ "$S" = UNCONFIRMED ]; then aws cognito-idp admin-confirm-sign-up --user-pool-id $POOL --username "$U"; fi
+          aws cognito-idp admin-update-user-attributes --user-pool-id $POOL --username "$U" --user-attributes Name=email_verified,Value=true
+          echo "estado final: $(aws cognito-idp admin-get-user --user-pool-id $POOL --username "$U" --query UserStatus --output text)"
