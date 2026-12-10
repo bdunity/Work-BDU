@@ -59,7 +59,8 @@ export class BduWorkStack extends Stack {
       maxAllocatedStorage: 100,
       storageType: rds.StorageType.GP3,
       storageEncrypted: true,
-      backupRetention: Duration.days(7),
+      // El plan gratuito de AWS solo permite 1 día de respaldo automático. Subir a 7 al pasar a plan de pago.
+      backupRetention: Duration.days(Number(this.node.tryGetContext("backupDays") ?? 1)),
       deletionProtection: true,
       removalPolicy: RemovalPolicy.SNAPSHOT,
       publiclyAccessible: false,
