@@ -10,6 +10,14 @@ Parameters:
   RepoName:
     Type: String
     Default: Work-BDU
+  GitHubOrgId:
+    Type: String
+    Default: '256404489'
+    Description: Id numérico de la organización (GitHub lo incluye en la identidad que presenta)
+  RepoId:
+    Type: String
+    Default: '1491686058'
+    Description: Id numérico del repositorio
   CreateOidcProvider:
     Type: String
     Default: 'true'
@@ -45,7 +53,7 @@ Resources:
             Condition:
               StringEquals:
                 token.actions.githubusercontent.com:aud: sts.amazonaws.com
-                token.actions.githubusercontent.com:sub: !Sub repo:${GitHubOrg}/${RepoName}:ref:refs/heads/main
+                token.actions.githubusercontent.com:sub: !Sub repo:${GitHubOrg}@${GitHubOrgId}/${RepoName}@${RepoId}:ref:refs/heads/main
       # CDK necesita crear red, base de datos, funciones y permisos.
       ManagedPolicyArns:
         - arn:aws:iam::aws:policy/AdministratorAccess

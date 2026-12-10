@@ -34,17 +34,6 @@ jobs:
         working-directory: web
         run: npm ci && npm run lint && npm run build
 
-  oidc-check:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Mostrar qué identidad presenta GitHub a AWS
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const t = await core.getIDToken('sts.amazonaws.com');
-            const c = JSON.parse(Buffer.from(t.split('.')[1], 'base64url').toString());
-            core.info(`sub=${c.sub}`); core.info(`aud=${c.aud}`); core.info(`iss=${c.iss}`);
-
   deploy:
     needs: test
     if: vars.AWS_ROLE_ARN != ''
