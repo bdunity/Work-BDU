@@ -1,0 +1,5 @@
+/target
+.env
+# Datos reales descargados de monday: nunca al repositorio
+/snapshot*/
+*.snapshot.json

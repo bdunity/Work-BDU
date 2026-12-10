@@ -1,0 +1,151 @@
+{
+  "_doc": "Automatizaciones del espacio IT traducidas de monday. @column:/@group:/@user: son ids de monday que el importador cambia por ids locales. Las que dependen de fechas ('cuando llegue la fecha…') y 'cuando cambie un archivo' quedan pendientes del programador.",
+  "automations": [
+    {
+      "board": "18397001997",
+      "name": "Ticket nuevo: estado Nuevo y empieza a contar el tiempo abierto",
+      "trigger": {"type": "item_created"},
+      "actions": [
+        {"type": "set_value", "column_id": "@column:status", "value": {"label": "6"}},
+        {"type": "start_timer", "column_id": "@column:time_tracking"}
+      ]
+    },
+    {
+      "board": "18397001997",
+      "name": "Botón Trabajando: mover a Trabajando y empezar tiempo de gestión",
+      "trigger": {"type": "button_pressed", "column_id": "@column:bot_n"},
+      "actions": [
+        {"type": "move_to_group", "group_id": "@group:new_group"},
+        {"type": "stop_timer", "column_id": "@column:time_tracking"},
+        {"type": "start_timer", "column_id": "@column:tiempo_que_se_abri__ticket"}
+      ]
+    },
+    {
+      "board": "18397001997",
+      "name": "Botón Cerrado: estado Cerrado, parar tiempo y mover a Cerrados",
+      "trigger": {"type": "button_pressed", "column_id": "@column:bot_n3"},
+      "actions": [
+        {"type": "set_value", "column_id": "@column:status", "value": {"label": "1"}},
+        {"type": "stop_timer", "column_id": "@column:tiempo_que_se_abri__ticket"},
+        {"type": "move_to_group", "group_id": "@group:group_title"}
+      ]
+    },
+    {
+      "board": "18397001997",
+      "name": "Departamento Gestión: asignar a Sergio y avisarle",
+      "trigger": {"type": "item_created", "when": {"column_id": "@column:status_11", "label": "16"}},
+      "actions": [
+        {"type": "assign", "column_id": "@column:person", "users": ["@user:97491252"], "replace": true},
+        {"type": "notify", "users": ["@user:97491252"], "message": "{Solicitante} creó un ticket con prioridad {Prioridad} para {Departamento}: {nombre}"}
+      ]
+    },
+    {
+      "board": "18397001997",
+      "name": "Departamento Marketing: asignar a Valentín y avisarle",
+      "trigger": {"type": "item_created", "when": {"column_id": "@column:status_11", "label": "2"}},
+      "actions": [
+        {"type": "assign", "column_id": "@column:person", "users": ["@user:82024697"], "replace": true},
+        {"type": "notify", "users": ["@user:82024697"], "message": "{Solicitante} creó un ticket con prioridad {Prioridad} para {Departamento}: {nombre}"}
+      ]
+    },
+    {
+      "board": "18397001997",
+      "name": "Departamento Diseño: asignar a Valentín y avisarle",
+      "trigger": {"type": "item_created", "when": {"column_id": "@column:status_11", "label": "19"}},
+      "actions": [
+        {"type": "assign", "column_id": "@column:person", "users": ["@user:82024697"], "replace": true},
+        {"type": "notify", "users": ["@user:82024697"], "message": "{Solicitante} creó un ticket con prioridad {Prioridad} para {Departamento}: {nombre}"}
+      ]
+    },
+    {
+      "board": "18397001997",
+      "name": "Departamento IT: asignar a Fernando y avisarle",
+      "trigger": {"type": "item_created", "when": {"column_id": "@column:status_11", "label": "7"}},
+      "actions": [
+        {"type": "assign", "column_id": "@column:person", "users": ["@user:90285589"], "replace": true},
+        {"type": "notify", "users": ["@user:90285589"], "message": "{Solicitante} creó un ticket con prioridad {Prioridad} para {Departamento}: {nombre}"}
+      ]
+    },
+    {
+      "board": "18397001997",
+      "name": "Departamento Correos: asignar a Fernando y avisarle",
+      "trigger": {"type": "item_created", "when": {"column_id": "@column:status_11", "label": "14"}},
+      "actions": [
+        {"type": "assign", "column_id": "@column:person", "users": ["@user:90285589"], "replace": true},
+        {"type": "notify", "users": ["@user:90285589"], "message": "{Solicitante} creó un ticket con prioridad {Prioridad} para {Departamento}: {nombre}"}
+      ]
+    },
+    {
+      "board": "18397001997",
+      "name": "Departamento Accesos/Permisos: asignar a Fernando y avisarle",
+      "trigger": {"type": "item_created", "when": {"column_id": "@column:status_11", "label": "0"}},
+      "actions": [
+        {"type": "assign", "column_id": "@column:person", "users": ["@user:90285589"], "replace": true},
+        {"type": "notify", "users": ["@user:90285589"], "message": "{Solicitante} creó un ticket con prioridad {Prioridad} para {Departamento}: {nombre}"}
+      ]
+    },
+    {
+      "board": "18397001997",
+      "name": "Cada mes (día 3, 18:00): crear ticket Subir Facturas CPP",
+      "trigger": {"type": "schedule", "every": "monthly", "day": 3, "hour": 18, "timezone": "America/Mexico_City"},
+      "actions": [
+        {"type": "create_item", "group_id": "@group:topics", "name": "Subir Facturas CPP", "values": {
+          "@column:long_text": {"text": "Hay que subir las facturas generadas por gastos del área de TI a CPP"},
+          "@column:status_1": {"label": "16"},
+          "@column:text8": {"text": "Automatizaciones"},
+          "@column:text": {"text": "it@bdunity.com"},
+          "@column:person": {"users": ["@user:90285589"]}
+        }}
+      ]
+    },
+    {
+      "board": "18131774614",
+      "name": "Valores por defecto al crear una actividad",
+      "trigger": {"type": "item_created"},
+      "actions": [
+        {"type": "set_value", "column_id": "@column:dup__of_estado", "value": {"label": "110"}},
+        {"type": "set_value", "column_id": "@column:status", "value": {"label": "0"}},
+        {"type": "set_value", "column_id": "@column:prioridad", "value": {"label": "9"}},
+        {"type": "assign", "column_id": "@column:person", "users": ["@user:90285589"], "replace": true}
+      ]
+    },
+    {
+      "board": "18131774614",
+      "name": "Botón Trabajando: estado Trabajando y empezar seguimiento",
+      "trigger": {"type": "button_pressed", "column_id": "@column:bot_n"},
+      "actions": [
+        {"type": "set_value", "column_id": "@column:status", "value": {"label": "7"}},
+        {"type": "start_timer", "column_id": "@column:seguimiento_de_tiempo"}
+      ]
+    },
+    {
+      "board": "18131774614",
+      "name": "Estancado: avisar a IT",
+      "trigger": {"type": "status_changed", "column_id": "@column:status", "to": "2"},
+      "actions": [
+        {"type": "notify", "users": ["@user:6126176"], "people_column_id": "@column:person", "message": "La actividad {nombre}, asignada a {Responsable}, no se entregó en la fecha límite {Timeline}"}
+      ]
+    },
+    {
+      "board": "18131774614",
+      "name": "Listo: mover a Histórico",
+      "trigger": {"type": "status_changed", "column_id": "@column:status", "to": "1"},
+      "actions": [
+        {"type": "stop_timer", "column_id": "@column:seguimiento_de_tiempo"},
+        {"type": "move_to_group", "group_id": "@group:group_title"}
+      ]
+    },
+    {
+      "board": "18131774614",
+      "name": "Cada mes (día 5, 17:30): crear Generación de Respaldos WordPress",
+      "trigger": {"type": "schedule", "every": "monthly", "day": 5, "hour": 17.5, "timezone": "America/Mexico_City"},
+      "actions": [
+        {"type": "create_item", "group_id": "@group:topics", "name": "Generación de Respaldos WordPress", "values": {
+          "@column:person": {"users": ["@user:90285589"]},
+          "@column:dup__of_estado": {"label": "110"},
+          "@column:prioridad": {"label": "16"}
+        }}
+      ]
+    }
+  ]
+}
