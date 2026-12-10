@@ -29,5 +29,5 @@ GitHub Actions (`.github/workflows/deploy.yml`) prueba y publica cada cambio que
 
 1. Una sola vez, en la consola de AWS → CloudFormation → *Crear pila*, sube `infra/bootstrap/github-deploy-role.yaml`.
 2. Copia la salida `RoleArn` y guárdala en GitHub → Settings → Secrets and variables → Actions → *Variables* como `AWS_ROLE_ARN`.
-   Opcional: `ADMIN_EMAILS` (correos con permisos de administración) y `AWS_REGION` (por defecto `us-east-1`).
+   Opcional: `ADMIN_EMAILS` (correos con permisos de administración) y `AWS_REGION` (por defecto `us-east-2`, Ohio: la organización de AWS de BDU solo permite esa región).
 3. A partir de ahí, cada cambio en `main` se publica solo. La dirección de la web aparece en el resumen de cada ejecución.
