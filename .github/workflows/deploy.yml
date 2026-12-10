@@ -84,3 +84,12 @@ jobs:
             echo "Estado: $S"; [ "$S" = SUCCEED ] && break; [ "$S" = FAILED ] && exit 1; sleep 5
           done
           echo "### Publicado en $(jq -r '.BduWork.WebUrl' ../infra/outputs.json)" >> $GITHUB_STEP_SUMMARY
+
+      - name: Comprobar que la app responde
+        run: |
+          API_ORIGIN=$(jq -r '.BduWork.ApiOrigin' infra/outputs.json)
+          WEB=$(jq -r '.BduWork.WebUrl' infra/outputs.json)
+          for i in $(seq 1 10); do curl -sf "$API_ORIGIN/health" && break; sleep 6; done
+          echo; curl -sf "$API_ORIGIN/config"; echo
+          curl -sf -o /dev/null -w "web %{http_code}\n" "$WEB"
+          curl -s -o /dev/null -w "sin sesión %{http_code} (debe ser 401)\n" "$API_ORIGIN/v1/workspaces"
