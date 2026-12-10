@@ -37,7 +37,8 @@ export class BduWorkStack extends Stack {
       maxAzs: 2,
       natGateways: 1,
       natGatewayProvider: ec2.NatProvider.instanceV2({
-        instanceType: ec2.InstanceType.of(ec2.InstanceClass.T4G, ec2.InstanceSize.NANO),
+        // t4g.micro: el plan gratuito de AWS no permite t4g.nano.
+        instanceType: ec2.InstanceType.of(ec2.InstanceClass.T4G, ec2.InstanceSize.MICRO),
         defaultAllowedTraffic: ec2.NatTrafficDirection.OUTBOUND_ONLY,
       }),
       subnetConfiguration: [
