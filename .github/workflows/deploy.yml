@@ -89,7 +89,17 @@ jobs:
         run: |
           API_ORIGIN=$(jq -r '.BduWork.ApiOrigin' infra/outputs.json)
           WEB=$(jq -r '.BduWork.WebUrl' infra/outputs.json)
-          for i in $(seq 1 10); do curl -sf "$API_ORIGIN/health" && break; sleep 6; done
-          echo; curl -sf "$API_ORIGIN/config"; echo
-          curl -sf -o /dev/null -w "web %{http_code}\n" "$WEB"
-          curl -s -o /dev/null -w "sin sesión %{http_code} (debe ser 401)\n" "$API_ORIGIN/v1/workspaces"
+          ok=0
+          for i in $(seq 1 10); do
+            code=$(curl -s -o /tmp/h -w "%{http_code}" "$API_ORIGIN/health"); echo "health $code $(head -c 300 /tmp/h)"
+            [ "$code" = 200 ] && ok=1 && break; sleep 6
+          done
+          echo "config $(curl -s -w ' %{http_code}' "$API_ORIGIN/config" | head -c 400)"
+          echo "web $(curl -s -o /dev/null -w '%{http_code}' "$WEB")"
+          echo "sin sesión $(curl -s -o /dev/null -w '%{http_code}' "$API_ORIGIN/v1/workspaces") (debe ser 401)"
+          if [ $ok = 0 ]; then
+            LG=$(aws lambda get-function-configuration --function-name bdu-work-api --query LoggingConfig.LogGroup --output text)
+            echo "--- últimos registros de la API ($LG)"
+            aws logs tail "$LG" --since 15m --format short | tail -60
+            exit 1
+          fi
